@@ -1,0 +1,16 @@
+@base = http://127.0.0.1:19420
+
+GET {{base}}/health
+
+###
+
+GET {{base}}/v1/actions
+
+###
+
+POST {{base}}/v1/actions/create-corpus
+Content-Type: application/json
+
+{
+  "name": "fix-guides-february"
+}

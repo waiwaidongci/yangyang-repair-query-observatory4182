@@ -1,0 +1,257 @@
+[
+  {
+    "action": "create-corpus",
+    "data": {
+      "name": "fix-guides-february"
+    },
+    "expect": {
+      "revision": 1
+    }
+  },
+  {
+    "action": "load-corpus",
+    "data": {
+      "revision": 1,
+      "documents": [
+        {
+          "doc": "zip-01",
+          "title": "Zipper slider",
+          "category": "textile",
+          "keywords": [
+            "stuck runner"
+          ]
+        },
+        {
+          "doc": "chair-01",
+          "title": "Chair wobble",
+          "category": "furniture"
+        },
+        {
+          "doc": "bad",
+          "title": "!!!",
+          "category": "other"
+        }
+      ]
+    },
+    "expect": {
+      "accepted": 2
+    }
+  },
+  {
+    "action": "publish-corpus",
+    "data": {
+      "revision": 1
+    },
+    "expect": {
+      "documents": 2
+    }
+  },
+  {
+    "action": "add-events",
+    "data": {
+      "events": [
+        {
+          "event": "m0",
+          "minute": 100,
+          "query": "zippper",
+          "result_count": 0,
+          "source": "kiosk"
+        },
+        {
+          "event": "m1",
+          "minute": 101,
+          "query": "zippper",
+          "result_count": 0,
+          "source": "kiosk"
+        },
+        {
+          "event": "m2",
+          "minute": 102,
+          "query": "zippper",
+          "result_count": 0,
+          "source": "kiosk"
+        },
+        {
+          "event": "m3",
+          "minute": 103,
+          "query": "zippper",
+          "result_count": 0,
+          "source": "kiosk"
+        },
+        {
+          "event": "m4",
+          "minute": 104,
+          "query": "zippper",
+          "result_count": 0,
+          "source": "kiosk"
+        },
+        {
+          "event": "m0",
+          "minute": 100,
+          "query": "zippper",
+          "result_count": 0,
+          "source": "kiosk"
+        },
+        {
+          "event": "private",
+          "minute": 104,
+          "query": "a@example.test",
+          "result_count": 0,
+          "source": "kiosk"
+        },
+        {
+          "event": "bot",
+          "minute": 106,
+          "query": "ignore",
+          "result_count": 0,
+          "source": "kiosk",
+          "sampled": false
+        }
+      ]
+    },
+    "expect": {
+      "written": 6,
+      "duplicates": 1
+    }
+  },
+  {
+    "action": "checkpoint",
+    "data": {
+      "source": "kiosk",
+      "upto": 106
+    },
+    "expect": {
+      "pending": 1
+    }
+  },
+  {
+    "action": "review-pool",
+    "data": {
+      "source": "kiosk",
+      "start": 100,
+      "end": 110
+    },
+    "expect": {
+      "queries": [
+        "zippper"
+      ],
+      "corpus": 1
+    }
+  },
+  {
+    "action": "review-incident",
+    "data": {
+      "source": "kiosk",
+      "query": "zippper",
+      "at": 111,
+      "status": "resolving",
+      "note": "Missing zipper spelling evidence"
+    },
+    "expect": {
+      "status": "resolving"
+    }
+  },
+  {
+    "action": "submit-rewrite",
+    "data": {
+      "source": "kiosk",
+      "proposal": "p-19",
+      "original": "zippper",
+      "proposed": "zipper"
+    },
+    "expect": {
+      "stage": "ready",
+      "corpus": 1
+    }
+  },
+  {
+    "action": "promote-rewrite",
+    "data": {
+      "proposal": "p-19",
+      "reviewer": "desk-2",
+      "expected_version": 0
+    },
+    "expect": {
+      "version": 1
+    }
+  },
+  {
+    "action": "run-query",
+    "data": {
+      "source": "kiosk",
+      "query": "ZIPPPER"
+    },
+    "expect": {
+      "effective": "zipper",
+      "reason": "promoted"
+    }
+  },
+  {
+    "action": "create-corpus",
+    "data": {
+      "name": "fix-guides-update"
+    },
+    "expect": {
+      "revision": 2
+    }
+  },
+  {
+    "action": "load-corpus",
+    "data": {
+      "revision": 2,
+      "documents": [
+        {
+          "doc": "chair-01",
+          "title": "Chair wobble",
+          "category": "furniture"
+        }
+      ]
+    },
+    "expect": {
+      "accepted": 1
+    }
+  },
+  {
+    "action": "publish-corpus",
+    "data": {
+      "revision": 2,
+      "expected_active": 1
+    },
+    "expect": {
+      "documents": 1
+    }
+  },
+  {
+    "action": "run-query",
+    "data": {
+      "source": "kiosk",
+      "query": "zippper"
+    },
+    "expect": {
+      "effective": "zippper",
+      "reason": "corpus_regression"
+    }
+  },
+  {
+    "action": "revert-rewrites",
+    "data": {
+      "source": "kiosk",
+      "expected_version": 1,
+      "restore_version": 0
+    },
+    "expect": {
+      "version": 2
+    }
+  },
+  {
+    "action": "run-query",
+    "data": {
+      "source": "kiosk",
+      "query": "zippper"
+    },
+    "expect": {
+      "reason": "no_rewrite",
+      "policy_version": 2
+    }
+  }
+]
