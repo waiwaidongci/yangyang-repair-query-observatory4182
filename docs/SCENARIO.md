@@ -20,3 +20,7 @@
 | 14 | `run-query` | effective, reason |
 | 15 | `revert-rewrites` | version |
 | 16 | `run-query` | reason, policy_version |
+| 17 | `start-trial` | state, percent |
+| 18 | `trial-route` | group, effective, reason |
+| 19 | `add-events` | written, duplicates |
+| 20 | `trial-report` | expandable, groups |

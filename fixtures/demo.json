@@ -165,6 +165,114 @@
     }
   },
   {
+    "action": "start-trial",
+    "data": {
+      "trial": "trial-demo",
+      "source": "kiosk",
+      "proposal": "p-19",
+      "percent": 10
+    },
+    "expect": {
+      "state": "running",
+      "percent": 10,
+      "corpus": 1
+    }
+  },
+  {
+    "action": "trial-route",
+    "data": {
+      "source": "kiosk",
+      "query": "zippper",
+      "search": "demo-search-27"
+    },
+    "expect": {
+      "enrolled": true,
+      "group": "original",
+      "effective": "zippper",
+      "reason": "trial_original"
+    }
+  },
+  {
+    "action": "trial-route",
+    "data": {
+      "source": "kiosk",
+      "query": "zippper",
+      "search": "demo-search-89"
+    },
+    "expect": {
+      "enrolled": true,
+      "group": "rewrite",
+      "effective": "zipper",
+      "reason": "trial_rewrite"
+    }
+  },
+  {
+    "action": "add-events",
+    "data": {
+      "events": [
+        {
+          "event": "trial-original",
+          "minute": 108,
+          "query": "zippper",
+          "result_count": 0,
+          "source": "kiosk",
+          "trial": "trial-demo",
+          "group": "original",
+          "corpus": 1,
+          "effective": "zippper"
+        },
+        {
+          "event": "trial-rewrite",
+          "minute": 109,
+          "query": "zippper",
+          "result_count": 1,
+          "source": "kiosk",
+          "trial": "trial-demo",
+          "group": "rewrite",
+          "corpus": 1,
+          "effective": "zipper"
+        },
+        {
+          "event": "trial-rewrite",
+          "minute": 109,
+          "query": "zippper",
+          "result_count": 1,
+          "source": "kiosk",
+          "trial": "trial-demo",
+          "group": "rewrite",
+          "corpus": 1,
+          "effective": "zipper"
+        }
+      ]
+    },
+    "expect": {
+      "written": 2,
+      "duplicates": 1
+    }
+  },
+  {
+    "action": "trial-report",
+    "data": {
+      "trial": "trial-demo",
+      "start": 100,
+      "end": 120,
+      "minimum": 1
+    },
+    "expect": {
+      "expandable": true,
+      "corpus": 1
+    }
+  },
+  {
+    "action": "stop-trial",
+    "data": {
+      "trial": "trial-demo"
+    },
+    "expect": {
+      "state": "stopped"
+    }
+  },
+  {
     "action": "promote-rewrite",
     "data": {
       "proposal": "p-19",

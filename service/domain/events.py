@@ -8,14 +8,32 @@ DDL = (
     """CREATE TABLE IF NOT EXISTS observation(
        event_id TEXT PRIMARY KEY, minute INTEGER NOT NULL, query TEXT NOT NULL,
        source TEXT NOT NULL, count INTEGER NOT NULL, sampled INTEGER NOT NULL,
-       fingerprint TEXT NOT NULL
+       fingerprint TEXT NOT NULL, corpus INTEGER, grp TEXT, effective TEXT,
+       fallback INTEGER NOT NULL DEFAULT 0, trial TEXT
     )""",
     """CREATE INDEX IF NOT EXISTS observation_window ON observation(source,minute,query)""",
     """CREATE TABLE IF NOT EXISTS query_signal_cursor(
        source TEXT PRIMARY KEY, upto INTEGER NOT NULL
     )""",
 )
+# Older databases predate trial attribution; add the columns without losing rows.
+COLUMNS = (
+    ("corpus", "INTEGER"),
+    ("grp", "TEXT"),
+    ("effective", "TEXT"),
+    ("fallback", "INTEGER NOT NULL DEFAULT 0"),
+    ("trial", "TEXT"),
+)
+ATTRIBUTION = ("trial", "group", "corpus", "effective", "fallback")
+GROUPS = frozenset({"original", "rewrite"})
 PII = re.compile(r"\b[^\s@]+@[^\s@]+\b|\d{6,}|(?:\+\d[\s-]*)?(?:\d[\s-]*){8,}")
+
+
+def migrate(db):
+    present = {row[1] for row in db.execute("PRAGMA table_info(observation)")}
+    for name, declaration in COLUMNS:
+        if name not in present:
+            db.execute(f"ALTER TABLE observation ADD COLUMN {name} {declaration}")
 
 
 def query(raw):
@@ -50,17 +68,50 @@ class Event:
     source: str
     count: int
     sampled: bool
+    trial: str | None = None
+    corpus: int | None = None
+    group: str | None = None
+    effective: str | None = None
+    fallback: bool = False
 
     @classmethod
     def parse(cls, raw):
         sampled = raw.get("sampled", True)
         if type(sampled) is not bool:
             raise ValueError("Sample flag must be a boolean")
-        return cls(identifier(raw["event"]), integer(raw["minute"]), query(raw["query"]),
-                   identifier(raw["source"]), integer(raw["result_count"], upper=50000), sampled)
+        phrase = query(raw["query"])
+        source = identifier(raw["source"])
+        if any(name in raw for name in ATTRIBUTION):
+            trial = identifier(raw["trial"])
+            group = raw["group"]
+            if group not in GROUPS:
+                raise ValueError("Trial group must be original or rewrite")
+            corpus = integer(raw["corpus"], 1)
+            effective = query(raw["effective"])
+            fallback = raw.get("fallback", False)
+            if type(fallback) is not bool:
+                raise ValueError("Fallback flag must be a boolean")
+            if group == "original":
+                if fallback:
+                    raise ValueError("Only the rewrite group can fall back")
+                if effective != phrase:
+                    raise ValueError("The original group must serve the original query")
+            elif fallback:
+                if effective != phrase:
+                    raise ValueError("Fallback must serve the original query")
+            elif effective == phrase:
+                raise ValueError("The rewrite group must serve the rewritten query")
+        else:
+            trial = corpus = group = effective = None
+            fallback = False
+        return cls(identifier(raw["event"]), integer(raw["minute"]), phrase, source,
+                   integer(raw["result_count"], upper=50000), sampled,
+                   trial, corpus, group, effective, fallback)
 
     def digest(self):
-        parts = (str(self.minute), self.phrase, self.source, str(self.count), str(self.sampled))
+        parts = (str(self.minute), self.phrase, self.source, str(self.count), str(self.sampled),
+                 self.trial or "", str(self.corpus or ""), self.group or "",
+                 self.effective or "", str(int(self.fallback)))
         return sha256("\x1f".join(parts).encode()).hexdigest()
 
 
@@ -75,16 +126,36 @@ def ingest(db, batch):
         except (KeyError, ValueError, AttributeError, TypeError) as exc:
             rejected.append({"row": offset, "reason": str(exc)})
             continue
-        existing = db.execute("SELECT fingerprint FROM observation WHERE event_id=?", (event.event_id,)).fetchone()
+        if event.trial is not None:
+            attribution = db.execute(
+                "SELECT source,original,proposed FROM trial WHERE id=?", (event.trial,)
+            ).fetchone()
+            unknown = db.execute("SELECT 1 FROM corpus WHERE revision=?", (event.corpus,)).fetchone()
+            if (attribution is None or attribution["source"] != event.source
+                    or attribution["original"] != event.phrase or unknown is None):
+                rejected.append({"row": offset, "reason": "trial_attribution_conflict"})
+                continue
+            served = attribution["original"] if event.group == "original" or event.fallback \
+                else attribution["proposed"]
+            if event.effective != served:
+                rejected.append({"row": offset, "reason": "trial_attribution_conflict"})
+                continue
+        existing = db.execute("SELECT fingerprint FROM observation WHERE event_id=?",
+                              (event.event_id,)).fetchone()
         if existing:
             if existing["fingerprint"] == event.digest():
                 duplicate += 1
             else:
                 rejected.append({"row": offset, "reason": "event_id_conflict"})
             continue
-        db.execute("INSERT INTO observation VALUES(?,?,?,?,?,?,?)",
-                   (event.event_id, event.minute, event.phrase, event.source,
-                    event.count, event.sampled, event.digest()))
+        db.execute(
+            """INSERT INTO observation(event_id,minute,query,source,count,sampled,fingerprint,
+                                        corpus,grp,effective,fallback,trial)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (event.event_id, event.minute, event.phrase, event.source, event.count,
+             event.sampled, event.digest(), event.corpus, event.group, event.effective,
+             int(event.fallback), event.trial),
+        )
         written += 1
     return {"written": written, "duplicates": duplicate, "rejected": rejected}
 

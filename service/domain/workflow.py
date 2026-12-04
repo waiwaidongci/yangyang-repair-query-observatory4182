@@ -1,10 +1,11 @@
 """Operator actions for repair-query incidents and online updates."""
-from . import events, inventory, rules, signals
+from . import events, inventory, rules, signals, trials
 
 
 def configure(db):
-    for statement in events.DDL + inventory.DDL + rules.DDL:
+    for statement in events.DDL + inventory.DDL + rules.DDL + trials.DDL:
         db.execute(statement)
+    events.migrate(db)
     db.execute(
         """CREATE TABLE IF NOT EXISTS incident_review(
             source TEXT NOT NULL, query TEXT NOT NULL, at INTEGER NOT NULL, status TEXT NOT NULL,
@@ -160,6 +161,26 @@ def compare_queries(db, data):
             "candidate": candidate, "observed": evidence, "replay": replay}
 
 
+def start_trial(db, data):
+    return trials.start(db, data)
+
+
+def trial_route(db, data):
+    return trials.route(db, data)
+
+
+def trial_report(db, data):
+    return trials.report(db, data)
+
+
+def expand_trial(db, data):
+    return trials.expand(db, data)
+
+
+def stop_trial(db, data):
+    return trials.stop(db, data)
+
+
 ACTIONS = {
     "add-events": add_events, "checkpoint": checkpoint, "create-corpus": begin_corpus,
     "load-corpus": load_corpus, "publish-corpus": publish_corpus, "review-pool": review_pool,
@@ -169,4 +190,6 @@ ACTIONS = {
     "evidence-window": evidence_window, "source-activity": source_activity,
     "corpus-report": corpus_report, "timeline": timeline, "replay-proposal": replay_proposal,
     "review-history": review_history, "unresolved": unresolved, "compare-queries": compare_queries,
+    "start-trial": start_trial, "trial-route": trial_route, "trial-report": trial_report,
+    "expand-trial": expand_trial, "stop-trial": stop_trial,
 }
